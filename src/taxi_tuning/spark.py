@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
+
 from pyspark.sql import SparkSession
 
 from taxi_tuning.config import Settings
@@ -12,11 +14,21 @@ from taxi_tuning.config import Settings
 BASE_CONF: dict[str, str] = {
     "spark.sql.session.timeZone": "UTC",
     "spark.ui.showConsoleProgress": "false",
+    # Local mode only: bind to localhost so the UI and its REST API do not depend on
+    # whatever network the laptop happens to be on.
+    "spark.driver.host": "localhost",
+    "spark.driver.bindAddress": "127.0.0.1",
     # Keep the Spark UI's history long enough to read metrics for every benchmark run.
     "spark.ui.retainedJobs": "5000",
     "spark.ui.retainedStages": "5000",
     "spark.sql.ui.retainedExecutions": "2000",
 }
+
+
+def apply_sql_conf(spark: SparkSession, conf: Mapping[str, str]) -> None:
+    """Set runtime SQL settings (AQE, join thresholds, shuffle partitions) on a session."""
+    for key, value in conf.items():
+        spark.conf.set(key, value)
 
 
 def build_spark(settings: Settings, app_name: str = "taxi-tuning") -> SparkSession:

@@ -2,7 +2,7 @@
 
 A case study in making slow Spark jobs fast, using the public NYC TLC yellow taxi trip records. I take a few realistic queries, run them the naive way, then fix them with broadcast joins, partitioning, skew handling and Adaptive Query Execution (AQE), and measure every change with the same benchmark harness.
 
-> Status: work in progress. So far: tooling, configuration, and the data pipeline that downloads the TLC files and writes them in two layouts. The benchmark scenarios come in later commits.
+> Status: work in progress. So far: tooling, the data pipeline, and the four tuning scenarios (queries plus their before/after variants, with tests that every variant returns the same answer). The benchmark harness and results come next.
 
 ## Why this matters
 
@@ -42,6 +42,17 @@ The NYC Taxi and Limousine Commission publishes every yellow cab trip as monthly
 4. writes `data/zone_fare_baselines`, a one-row-per-zone feature table used by the skewed-join scenario.
 
 With `TAXI_MONTHS=2022-01:2023-12` that is 75,742,490 cleaned trips; ingest took about 10 minutes on my laptop.
+
+## The scenarios
+
+Each scenario is one business question answered several ways. The first variant is the baseline; the rest apply one technique each. They live in `src/taxi_tuning/scenarios.py`.
+
+| Scenario | Question | Variants |
+|---|---|---|
+| Broadcast join | Trips and revenue per pickup to dropoff borough pair | sort-merge join, `broadcast()` hint, Spark 4 defaults |
+| Skewed join | Per pickup zone, trips charged over 3x the zone's typical fare | plain shuffle join, salted join, AQE skew join |
+| Partitioning and pruning | Daily totals for one month | flat layout, month-partitioned layout |
+| Shuffle partitions | The three busiest hours of the week per zone | 200 partitions, hand-tuned 16, AQE coalescing |
 
 ## Results
 

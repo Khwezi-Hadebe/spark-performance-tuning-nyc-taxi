@@ -81,4 +81,10 @@ def fare_per_mile() -> Column:
 
 def read_zones(spark: SparkSession, path: Path) -> DataFrame:
     """Read the 265-row taxi zone lookup (LocationID, Borough, Zone, service_zone)."""
-    return spark.read.csv(str(path), header=True, schema=ZONE_SCHEMA)
+    raw = spark.read.csv(str(path), header=True)
+    return raw.select(
+        *[
+            F.col(f"`{source}`").cast(target.dataType).alias(target.name)
+            for source, target in zip(raw.columns, ZONE_SCHEMA.fields, strict=True)
+        ]
+    )
