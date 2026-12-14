@@ -22,8 +22,9 @@ from taxi_tuning.queries import (
     busiest_hours_by_zone,
     daily_summary,
     fare_outliers_by_zone,
+    revenue_by_payment_type,
 )
-from taxi_tuning.schema import read_zones
+from taxi_tuning.schema import payment_types, read_zones
 
 # Every key a variant may change, with the value Spark 4 uses out of the box. The
 # harness resets all of them before each variant so no setting leaks between runs.
@@ -75,6 +76,9 @@ class BenchmarkData:
     def zone_baselines(self) -> DataFrame:
         return self.spark.read.parquet(str(self.zone_baselines_path))
 
+    def payment_types(self) -> DataFrame:
+        return payment_types(self.spark)
+
 
 QueryBuilder = Callable[[BenchmarkData], DataFrame]
 
@@ -110,6 +114,12 @@ def _borough_flows(broadcast: bool) -> QueryBuilder:
 def _fare_outliers(salt_buckets: int) -> QueryBuilder:
     return lambda d: fare_outliers_by_zone(
         d.flat_trips(), d.zone_baselines(), salt_buckets=salt_buckets
+    )
+
+
+def _payment_revenue(salt_buckets: int = 0, broadcast: bool = False) -> QueryBuilder:
+    return lambda d: revenue_by_payment_type(
+        d.flat_trips(), d.payment_types(), salt_buckets=salt_buckets, broadcast_lookup=broadcast
     )
 
 
@@ -152,7 +162,7 @@ BROADCAST_JOIN = Scenario(
 
 SKEWED_JOIN = Scenario(
     key="skewed_join",
-    title="Skewed join",
+    title="Skewed join: busy zones",
     question="Per pickup zone, trips charged more than 3x the zone's typical fare.",
     variants=(
         Variant(
@@ -172,6 +182,38 @@ SKEWED_JOIN = Scenario(
             "AQE skew-join splitting, no code change (broadcast off)",
             _fare_outliers(salt_buckets=0),
             {**NO_AUTO_BROADCAST, **AQE_SKEW_AT_LAPTOP_SCALE},
+        ),
+    ),
+)
+
+DOMINANT_KEY_SKEW = Scenario(
+    key="dominant_key_skew",
+    title="Skewed join: one dominant key",
+    question="Trips, revenue and average tip per payment method.",
+    variants=(
+        Variant(
+            "shuffle_join",
+            "Plain shuffle join: about 78% of rows share one key (AQE off, broadcast off)",
+            _payment_revenue(),
+            {**AQE_OFF, **NO_AUTO_BROADCAST},
+        ),
+        Variant(
+            "salted_join",
+            f"Key salted into {SALT_BUCKETS} buckets (AQE off, broadcast off)",
+            _payment_revenue(salt_buckets=SALT_BUCKETS),
+            {**AQE_OFF, **NO_AUTO_BROADCAST},
+        ),
+        Variant(
+            "aqe_skew_join",
+            "AQE skew-join splitting, no code change (broadcast off)",
+            _payment_revenue(),
+            {**NO_AUTO_BROADCAST, **AQE_SKEW_AT_LAPTOP_SCALE},
+        ),
+        Variant(
+            "broadcast_hint",
+            "broadcast() the 7-row lookup: no shuffle of trips at all (AQE off)",
+            _payment_revenue(broadcast=True),
+            {**AQE_OFF, **NO_AUTO_BROADCAST},
         ),
     ),
 )
@@ -222,6 +264,7 @@ SHUFFLE_PARTITIONS = Scenario(
 SCENARIOS: tuple[Scenario, ...] = (
     BROADCAST_JOIN,
     SKEWED_JOIN,
+    DOMINANT_KEY_SKEW,
     PARTITION_PRUNING,
     SHUFFLE_PARTITIONS,
 )

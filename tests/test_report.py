@@ -84,3 +84,15 @@ def test_html_has_an_empty_state() -> None:
 def test_css_root_lists_every_token() -> None:
     assert css_root().startswith(":root {")
     assert "--bar-best" in css_root()
+
+
+def test_summary_says_so_when_the_baseline_wins() -> None:
+    report = BenchmarkReport(
+        environment={},
+        results=[
+            _result("sort_merge_join", [1.0], baseline=True),
+            _result("broadcast_hint", [3.0], baseline=False),
+        ],
+    )
+    assert "baseline was fastest" in summary_table(report)
+    assert "No variant beat" in render_html(report)

@@ -71,6 +71,23 @@ def normalise_trips(raw: DataFrame) -> DataFrame:
     )
 
 
+# Payment type codes from the TLC yellow trip data dictionary.
+PAYMENT_TYPES: list[tuple[int, str]] = [
+    (0, "Flex fare"),
+    (1, "Credit card"),
+    (2, "Cash"),
+    (3, "No charge"),
+    (4, "Dispute"),
+    (5, "Unknown"),
+    (6, "Voided trip"),
+]
+
+
+def payment_types(spark: SparkSession) -> DataFrame:
+    """The payment type lookup as a small DataFrame (payment_type, payment_name)."""
+    return spark.createDataFrame(PAYMENT_TYPES, "payment_type int, payment_name string")
+
+
 def fare_per_mile() -> Column:
     """Fare divided by distance. Null (not an error) when the distance is zero.
 

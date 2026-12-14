@@ -64,8 +64,11 @@ def test_broadcast_variants_use_broadcast_hash_join(
     assert join_strategies(plan) == ["BroadcastHashJoin"]
 
 
-def test_skew_scenario_keeps_a_shuffle_join(benchmark_data: BenchmarkData) -> None:
-    for variant in get_scenarios(["skewed_join"])[0].variants:
+@pytest.mark.parametrize("key", ["skewed_join", "dominant_key_skew"])
+def test_skew_scenarios_keep_a_shuffle_join(benchmark_data: BenchmarkData, key: str) -> None:
+    for variant in get_scenarios([key])[0].variants:
+        if variant.name == "broadcast_hint":
+            continue  # the one variant that is meant to avoid the shuffle
         _, plan = _run(benchmark_data, variant)
         assert "BroadcastHashJoin" not in plan, variant.name
 

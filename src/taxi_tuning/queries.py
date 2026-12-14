@@ -67,6 +67,33 @@ def fare_outliers_by_zone(
     )
 
 
+def revenue_by_payment_type(
+    trips: DataFrame,
+    payment_types: DataFrame,
+    *,
+    salt_buckets: int = 0,
+    broadcast_lookup: bool = False,
+) -> DataFrame:
+    """Trips, revenue and average tip per payment method.
+
+    About 78% of trips are paid by credit card, so in a shuffle join on payment_type
+    one task gets most of the rows while the other cores sit idle. This is extreme,
+    single-key skew, unlike the many medium-hot keys in fare_outliers_by_zone.
+    """
+    if broadcast_lookup:
+        enriched = trips.join(F.broadcast(payment_types), "payment_type")
+    elif salt_buckets > 0:
+        enriched = salted_join(trips, payment_types, "payment_type", salt_buckets)
+    else:
+        enriched = trips.join(payment_types, "payment_type")
+
+    return enriched.groupBy("payment_name").agg(
+        F.count("*").alias("trips"),
+        F.round(F.sum("total_amount"), 2).alias("revenue"),
+        F.round(F.avg("tip_amount"), 4).alias("avg_tip"),
+    )
+
+
 def daily_summary(trips: DataFrame, year: int, month: int) -> DataFrame:
     """Daily trips, revenue and average tip rate for one month.
 

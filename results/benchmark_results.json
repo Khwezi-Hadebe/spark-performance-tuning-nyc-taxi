@@ -1,0 +1,412 @@
+{
+  "environment": {
+    "generated_at": "2026-12-14 08:08 UTC",
+    "spark_version": "4.3.0",
+    "java_version": "21.0.13.1",
+    "python_version": "3.12.15",
+    "master": "local[*]",
+    "driver_memory": "8g",
+    "cpu_count": "8",
+    "machine": "Darwin x86_64",
+    "months": "2022-01 to 2023-12",
+    "trip_rows": "75742490",
+    "repeats": "3"
+  },
+  "results": [
+    {
+      "scenario": "broadcast_join",
+      "scenario_title": "Broadcast join",
+      "question": "Trips and revenue for every pickup borough to dropoff borough pair.",
+      "variant": "sort_merge_join",
+      "description": "Sort-merge join: both sides shuffled (AQE and auto-broadcast off)",
+      "is_baseline": true,
+      "seconds": [
+        53.696,
+        58.514,
+        61.522
+      ],
+      "rows": 64,
+      "result_fingerprint": "2af1da52aa9f",
+      "join_strategies": [
+        "SortMergeJoin"
+      ],
+      "skew_join": false,
+      "metrics": {
+        "stages": 7,
+        "tasks": 622,
+        "input_rows": 75742756,
+        "shuffle_bytes": 1525948219,
+        "max_skew_ratio": 77.5,
+        "slowest_task_ms": 12026.0
+      }
+    },
+    {
+      "scenario": "broadcast_join",
+      "scenario_title": "Broadcast join",
+      "question": "Trips and revenue for every pickup borough to dropoff borough pair.",
+      "variant": "broadcast_hint",
+      "description": "broadcast() hint on the zone lookup (AQE and auto-broadcast still off)",
+      "is_baseline": false,
+      "seconds": [
+        9.059,
+        8.883,
+        9.148
+      ],
+      "rows": 64,
+      "result_fingerprint": "2af1da52aa9f",
+      "join_strategies": [
+        "BroadcastHashJoin"
+      ],
+      "skew_join": false,
+      "metrics": {
+        "stages": 5,
+        "tasks": 222,
+        "input_rows": 75742756,
+        "shuffle_bytes": 123141,
+        "max_skew_ratio": 14.5,
+        "slowest_task_ms": 4795.0
+      }
+    },
+    {
+      "scenario": "broadcast_join",
+      "scenario_title": "Broadcast join",
+      "question": "Trips and revenue for every pickup borough to dropoff borough pair.",
+      "variant": "spark_defaults",
+      "description": "No hint, Spark 4 defaults: the planner broadcasts the lookup by itself",
+      "is_baseline": false,
+      "seconds": [
+        8.233,
+        7.973,
+        8.119
+      ],
+      "rows": 64,
+      "result_fingerprint": "2af1da52aa9f",
+      "join_strategies": [
+        "BroadcastHashJoin"
+      ],
+      "skew_join": false,
+      "metrics": {
+        "stages": 5,
+        "tasks": 23,
+        "input_rows": 75742756,
+        "shuffle_bytes": 123141,
+        "max_skew_ratio": 1.0,
+        "slowest_task_ms": 4307.0
+      }
+    },
+    {
+      "scenario": "skewed_join",
+      "scenario_title": "Skewed join: busy zones",
+      "question": "Per pickup zone, trips charged more than 3x the zone's typical fare.",
+      "variant": "shuffle_join",
+      "description": "Plain shuffle join on a skewed key (AQE off, broadcast off)",
+      "is_baseline": true,
+      "seconds": [
+        23.837,
+        23.577,
+        21.244
+      ],
+      "rows": 263,
+      "result_fingerprint": "c8da4a440cd8",
+      "join_strategies": [
+        "SortMergeJoin"
+      ],
+      "skew_join": false,
+      "metrics": {
+        "stages": 5,
+        "tasks": 222,
+        "input_rows": 75742753,
+        "shuffle_bytes": 767201606,
+        "max_skew_ratio": 260.7,
+        "slowest_task_ms": 6234.0
+      }
+    },
+    {
+      "scenario": "skewed_join",
+      "scenario_title": "Skewed join: busy zones",
+      "question": "Per pickup zone, trips charged more than 3x the zone's typical fare.",
+      "variant": "salted_join",
+      "description": "Key salted into 16 buckets (AQE off, broadcast off)",
+      "is_baseline": false,
+      "seconds": [
+        46.036,
+        45.724,
+        57.711
+      ],
+      "rows": 263,
+      "result_fingerprint": "c8da4a440cd8",
+      "join_strategies": [
+        "SortMergeJoin"
+      ],
+      "skew_join": false,
+      "metrics": {
+        "stages": 6,
+        "tasks": 429,
+        "input_rows": 75744610,
+        "shuffle_bytes": 895350818,
+        "max_skew_ratio": 10.6,
+        "slowest_task_ms": 20435.0
+      }
+    },
+    {
+      "scenario": "skewed_join",
+      "scenario_title": "Skewed join: busy zones",
+      "question": "Per pickup zone, trips charged more than 3x the zone's typical fare.",
+      "variant": "aqe_skew_join",
+      "description": "AQE skew-join splitting, no code change (broadcast off)",
+      "is_baseline": false,
+      "seconds": [
+        29.076,
+        25.998,
+        27.442
+      ],
+      "rows": 263,
+      "result_fingerprint": "c8da4a440cd8",
+      "join_strategies": [
+        "SortMergeJoin"
+      ],
+      "skew_join": false,
+      "metrics": {
+        "stages": 5,
+        "tasks": 38,
+        "input_rows": 75742753,
+        "shuffle_bytes": 767201606,
+        "max_skew_ratio": 1.6,
+        "slowest_task_ms": 8743.0
+      }
+    },
+    {
+      "scenario": "dominant_key_skew",
+      "scenario_title": "Skewed join: one dominant key",
+      "question": "Trips, revenue and average tip per payment method.",
+      "variant": "shuffle_join",
+      "description": "Plain shuffle join: about 78% of rows share one key (AQE off, broadcast off)",
+      "is_baseline": true,
+      "seconds": [
+        52.314,
+        68.202,
+        41.356
+      ],
+      "rows": 6,
+      "result_fingerprint": "d4034e99e90d",
+      "join_strategies": [
+        "SortMergeJoin"
+      ],
+      "skew_join": false,
+      "metrics": {
+        "stages": 5,
+        "tasks": 428,
+        "input_rows": 75742490,
+        "shuffle_bytes": 639898281,
+        "max_skew_ratio": 3142.5,
+        "slowest_task_ms": 31425.0
+      }
+    },
+    {
+      "scenario": "dominant_key_skew",
+      "scenario_title": "Skewed join: one dominant key",
+      "question": "Trips, revenue and average tip per payment method.",
+      "variant": "salted_join",
+      "description": "Key salted into 16 buckets (AQE off, broadcast off)",
+      "is_baseline": false,
+      "seconds": [
+        39.184,
+        37.533,
+        34.296
+      ],
+      "rows": 6,
+      "result_fingerprint": "d4034e99e90d",
+      "join_strategies": [
+        "SortMergeJoin"
+      ],
+      "skew_join": false,
+      "metrics": {
+        "stages": 5,
+        "tasks": 484,
+        "input_rows": 75742618,
+        "shuffle_bytes": 651622013,
+        "max_skew_ratio": 512.1,
+        "slowest_task_ms": 11725.0
+      }
+    },
+    {
+      "scenario": "dominant_key_skew",
+      "scenario_title": "Skewed join: one dominant key",
+      "question": "Trips, revenue and average tip per payment method.",
+      "variant": "aqe_skew_join",
+      "description": "AQE skew-join splitting, no code change (broadcast off)",
+      "is_baseline": false,
+      "seconds": [
+        21.198,
+        18.889,
+        17.954
+      ],
+      "rows": 6,
+      "result_fingerprint": "d4034e99e90d",
+      "join_strategies": [
+        "SortMergeJoin"
+      ],
+      "skew_join": true,
+      "metrics": {
+        "stages": 5,
+        "tasks": 45,
+        "input_rows": 75742490,
+        "shuffle_bytes": 639899495,
+        "max_skew_ratio": 1.2,
+        "slowest_task_ms": 5353.0
+      }
+    },
+    {
+      "scenario": "dominant_key_skew",
+      "scenario_title": "Skewed join: one dominant key",
+      "question": "Trips, revenue and average tip per payment method.",
+      "variant": "broadcast_hint",
+      "description": "broadcast() the 7-row lookup: no shuffle of trips at all (AQE off)",
+      "is_baseline": false,
+      "seconds": [
+        4.615,
+        6.847,
+        4.747
+      ],
+      "rows": 6,
+      "result_fingerprint": "d4034e99e90d",
+      "join_strategies": [
+        "BroadcastHashJoin"
+      ],
+      "skew_join": false,
+      "metrics": {
+        "stages": 4,
+        "tasks": 228,
+        "input_rows": 75742490,
+        "shuffle_bytes": 9305,
+        "max_skew_ratio": 21.0,
+        "slowest_task_ms": 2501.0
+      }
+    },
+    {
+      "scenario": "partition_pruning",
+      "scenario_title": "Partitioning and pruning",
+      "question": "Daily trips, revenue and tip rate for a single month.",
+      "variant": "flat_layout",
+      "description": "Flat Parquet: every file is opened, row groups filtered by min/max stats",
+      "is_baseline": true,
+      "seconds": [
+        0.951,
+        0.696,
+        0.675
+      ],
+      "rows": 31,
+      "result_fingerprint": "b5319b3ffeec",
+      "join_strategies": [],
+      "skew_join": false,
+      "metrics": {
+        "stages": 5,
+        "tasks": 23,
+        "input_rows": 3276702,
+        "shuffle_bytes": 7626,
+        "max_skew_ratio": 1.0,
+        "slowest_task_ms": 469.0
+      }
+    },
+    {
+      "scenario": "partition_pruning",
+      "scenario_title": "Partitioning and pruning",
+      "question": "Daily trips, revenue and tip rate for a single month.",
+      "variant": "month_partitions",
+      "description": "Partitioned by pickup_year/pickup_month: other months are never read",
+      "is_baseline": false,
+      "seconds": [
+        0.876,
+        0.771,
+        0.796
+      ],
+      "rows": 31,
+      "result_fingerprint": "b5319b3ffeec",
+      "join_strategies": [],
+      "skew_join": false,
+      "metrics": {
+        "stages": 5,
+        "tasks": 12,
+        "input_rows": 3256669,
+        "shuffle_bytes": 4980,
+        "max_skew_ratio": 1.0,
+        "slowest_task_ms": 606.0
+      }
+    },
+    {
+      "scenario": "aqe_coalesce",
+      "scenario_title": "Shuffle partitions and AQE coalescing",
+      "question": "The three busiest hours of the week for every pickup zone.",
+      "variant": "default_200_partitions",
+      "description": "200 shuffle partitions, most of them nearly empty (AQE off)",
+      "is_baseline": true,
+      "seconds": [
+        14.191,
+        13.46,
+        13.42
+      ],
+      "rows": 787,
+      "result_fingerprint": "eb562cd22ca0",
+      "join_strategies": [],
+      "skew_join": false,
+      "metrics": {
+        "stages": 4,
+        "tasks": 420,
+        "input_rows": 75742490,
+        "shuffle_bytes": 9259868,
+        "max_skew_ratio": 3.3,
+        "slowest_task_ms": 3381.0
+      }
+    },
+    {
+      "scenario": "aqe_coalesce",
+      "scenario_title": "Shuffle partitions and AQE coalescing",
+      "question": "The three busiest hours of the week for every pickup zone.",
+      "variant": "hand_tuned_partitions",
+      "description": "shuffle.partitions set by hand to 16 (AQE off)",
+      "is_baseline": false,
+      "seconds": [
+        6.044,
+        6.176,
+        5.084
+      ],
+      "rows": 787,
+      "result_fingerprint": "eb562cd22ca0",
+      "join_strategies": [],
+      "skew_join": false,
+      "metrics": {
+        "stages": 4,
+        "tasks": 52,
+        "input_rows": 75742490,
+        "shuffle_bytes": 6299308,
+        "max_skew_ratio": 1.3,
+        "slowest_task_ms": 2482.0
+      }
+    },
+    {
+      "scenario": "aqe_coalesce",
+      "scenario_title": "Shuffle partitions and AQE coalescing",
+      "question": "The three busiest hours of the week for every pickup zone.",
+      "variant": "aqe_coalesce",
+      "description": "AQE on: starts at 200 and merges small partitions after each shuffle",
+      "is_baseline": false,
+      "seconds": [
+        6.119,
+        6.105,
+        6.626
+      ],
+      "rows": 787,
+      "result_fingerprint": "eb562cd22ca0",
+      "join_strategies": [],
+      "skew_join": false,
+      "metrics": {
+        "stages": 4,
+        "tasks": 28,
+        "input_rows": 75742490,
+        "shuffle_bytes": 7622324,
+        "max_skew_ratio": 1.0,
+        "slowest_task_ms": 3393.0
+      }
+    }
+  ]
+}

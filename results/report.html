@@ -1,0 +1,421 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Spark tuning benchmark: NYC taxi trips</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap">
+  <style>
+:root {
+  --ice-50: #F3F9FD;
+  --ice-100: #E6F2FA;
+  --ice-200: #CFE5F4;
+  --ice-300: #A8CFEA;
+  --ocean-950: #06233D;
+  --ocean-900: #0B2F52;
+  --ocean-700: #1F5F96;
+  --ocean-muted: #4C6782;
+  --ocean-soft: #7C93A8;
+  --aqua: #14C79C;
+  --aqua-deep: #0B8F70;
+  --font-display: 'Space Grotesk', 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-body: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --bar-baseline: #7C93A8;
+  --bar-variant: #1F5F96;
+  --bar-best: #14C79C;
+}
+/* Layout and components. Colours and fonts come from the :root tokens above (theme.py). */
+
+*, *::before, *::after { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: var(--font-body);
+  line-height: 1.6;
+  color: var(--ocean-900);
+  background:
+    radial-gradient(circle at 10% 0%, var(--ice-200) 0, transparent 45%),
+    radial-gradient(circle at 90% 20%, var(--ice-100) 0, transparent 40%),
+    var(--ice-50);
+  min-height: 100vh;
+}
+
+h1, h2 { font-family: var(--font-display); letter-spacing: -0.01em; margin: 0; }
+
+.hero {
+  background: linear-gradient(135deg, var(--ocean-950) 0%, var(--ocean-900) 55%, var(--ocean-700) 100%);
+  color: var(--ice-50);
+  padding: 4rem 1.5rem 6rem;
+  position: relative;
+  overflow: hidden;
+}
+.hero::after {
+  content: "";
+  position: absolute;
+  inset: auto -10% -60% 40%;
+  height: 120%;
+  background: radial-gradient(circle, rgba(20, 199, 156, 0.22), transparent 60%);
+  pointer-events: none;
+}
+.hero-inner { max-width: 68rem; margin: 0 auto; position: relative; z-index: 1; }
+.eyebrow {
+  text-transform: uppercase; letter-spacing: 0.14em; font-size: 0.78rem;
+  color: var(--aqua); margin: 0 0 0.75rem; font-weight: 600;
+}
+.hero h1 { font-size: clamp(2rem, 4vw, 3rem); line-height: 1.15; }
+.lede { max-width: 44rem; color: var(--ice-200); font-size: 1.08rem; margin: 1rem 0; }
+.env {
+  display: inline-block; font-size: 0.85rem; color: var(--ice-100);
+  background: rgba(243, 249, 253, 0.08); border: 1px solid rgba(243, 249, 253, 0.18);
+  border-radius: 0.9rem; padding: 0.6rem 0.9rem; backdrop-filter: blur(6px); max-width: 52rem;
+  overflow-wrap: anywhere;
+}
+
+.content { max-width: 68rem; margin: -3.5rem auto 0; padding: 0 1.5rem 3rem; position: relative; z-index: 2; }
+
+.kpis {
+  display: grid; gap: 1rem; margin-bottom: 1.5rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(11.5rem, 100%), 1fr));
+}
+.kpi {
+  display: flex; flex-direction: column; gap: 0.2rem; text-decoration: none; color: inherit;
+  padding: 1.2rem 1.3rem; border-radius: 1.25rem;
+  background: rgba(243, 249, 253, 0.82); backdrop-filter: blur(12px);
+  border: 1px solid var(--ice-300);
+  box-shadow: 0 10px 30px rgba(6, 35, 61, 0.12);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+.kpi:hover, .kpi:focus-visible {
+  transform: translateY(-3px);
+  box-shadow: 0 14px 36px rgba(6, 35, 61, 0.18), 0 0 0 2px var(--aqua);
+  outline: none;
+}
+.kpi-title { font-size: 0.85rem; color: var(--ocean-muted); font-weight: 500; }
+.kpi-value { font-family: var(--font-display); font-size: 2.2rem; font-weight: 700; color: var(--aqua-deep); line-height: 1.1; }
+.kpi-flat .kpi-value { color: var(--ocean-muted); }
+.kpi-note { font-size: 0.82rem; color: var(--ocean-muted); }
+
+.card {
+  background: rgba(255, 255, 255, 0.78); backdrop-filter: blur(10px);
+  border: 1px solid var(--ice-200); border-radius: 1.5rem;
+  padding: 1.75rem; margin-bottom: 1.5rem;
+  box-shadow: 0 8px 24px rgba(6, 35, 61, 0.07);
+}
+.scenario-head { margin-bottom: 1.25rem; }
+.scenario-head h2 { font-size: 1.4rem; color: var(--ocean-900); }
+.question { margin: 0.3rem 0 0; color: var(--ocean-muted); }
+
+.bars { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.9rem; }
+.bar-row {
+  display: grid; grid-template-columns: minmax(12rem, 1.3fr) 2fr 7.5rem;
+  gap: 1rem; align-items: center; padding: 0.35rem 0.5rem; border-radius: 0.75rem;
+  transition: background 0.15s ease;
+}
+.bar-row:hover, .bar-row:focus-visible { background: var(--ice-100); outline: none; }
+.bar-name { display: block; font-weight: 600; font-size: 0.95rem; }
+.bar-desc { display: block; font-size: 0.8rem; color: var(--ocean-muted); line-height: 1.35; }
+.bar-track { height: 0.9rem; background: var(--ice-100); border-radius: 4px; overflow: hidden; }
+.bar-fill { height: 100%; border-radius: 0 4px 4px 0; transition: width 0.6s ease; }
+.bar-baseline .bar-fill { background: var(--bar-baseline); }
+.bar-variant .bar-fill { background: var(--bar-variant); }
+.bar-best .bar-fill { background: linear-gradient(90deg, var(--ocean-700), var(--bar-best)); box-shadow: 0 0 12px rgba(20, 199, 156, 0.45); }
+.bar-value { display: flex; flex-direction: column; font-variant-numeric: tabular-nums; font-weight: 600; }
+.bar-change { font-size: 0.78rem; font-weight: 500; color: var(--ocean-muted); }
+.bar-best .bar-change { color: var(--aqua-deep); font-weight: 600; }
+
+.metrics { margin-top: 1.25rem; }
+.metrics summary { cursor: pointer; color: var(--ocean-700); font-weight: 500; font-size: 0.9rem; }
+.table-wrap { overflow-x: auto; margin-top: 0.75rem; }
+table { border-collapse: collapse; width: 100%; font-size: 0.85rem; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 0.5rem 0.6rem; border-bottom: 1px solid var(--ice-200); white-space: nowrap; }
+th { color: var(--ocean-muted); font-weight: 500; }
+
+.empty { text-align: center; padding: 3rem 1.5rem; }
+.empty p { color: var(--ocean-muted); }
+code { background: var(--ice-100); padding: 0.1rem 0.35rem; border-radius: 0.35rem; }
+
+.footer { text-align: center; color: var(--ocean-muted); font-size: 0.85rem; padding: 0 1.5rem 3rem; }
+
+@media (max-width: 720px) {
+  .bar-row { grid-template-columns: 1fr; gap: 0.4rem; }
+  .bar-value { flex-direction: row; gap: 0.6rem; align-items: baseline; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; }
+}
+
+  </style>
+</head>
+<body>
+  <header class="hero">
+    <div class="hero-inner">
+      <p class="eyebrow">Spark performance tuning case study</p>
+      <h1>NYC taxi trips, before and after</h1>
+      <p class="lede">Each question is answered the slow way first, then with one tuning
+        technique at a time: broadcast joins, skew handling, partition pruning and Adaptive
+        Query Execution. Bars show the median wall-clock time of each variant. Shorter is
+        faster, and not every technique wins.</p>
+      <p class="env">75,742,490 trips (2022-01 to 2023-12), Spark 4.3.0 on local[*], 8 logical CPUs, driver memory 8g, Java 21.0.13.1, Darwin x86_64. Median of 3 timed runs after one warm-up run. Generated 2026-12-14 08:08 UTC.</p>
+    </div>
+  </header>
+  <main class="content">
+<div class="kpis">
+      <a class="kpi" href="#broadcast_join">
+        <span class="kpi-title">Broadcast join</span>
+        <span class="kpi-value">7.2x</span>
+        <span class="kpi-note">58.5s to 8.1s with spark_defaults</span>
+      </a>
+      <a class="kpi kpi-flat" href="#skewed_join">
+        <span class="kpi-title">Skewed join: busy zones</span>
+        <span class="kpi-value">1.0x</span>
+        <span class="kpi-note">No variant beat the 23.6s baseline</span>
+      </a>
+      <a class="kpi" href="#dominant_key_skew">
+        <span class="kpi-title">Skewed join: one dominant key</span>
+        <span class="kpi-value">11.0x</span>
+        <span class="kpi-note">52.3s to 4.7s with broadcast_hint</span>
+      </a>
+      <a class="kpi kpi-flat" href="#partition_pruning">
+        <span class="kpi-title">Partitioning and pruning</span>
+        <span class="kpi-value">1.0x</span>
+        <span class="kpi-note">No variant beat the 0.7s baseline</span>
+      </a>
+      <a class="kpi" href="#aqe_coalesce">
+        <span class="kpi-title">Shuffle partitions and AQE coalescing</span>
+        <span class="kpi-value">2.2x</span>
+        <span class="kpi-note">13.5s to 6.0s with hand_tuned_partitions</span>
+      </a></div>
+    <section class="card scenario" id="broadcast_join">
+      <header class="scenario-head">
+        <h2>Broadcast join</h2>
+        <p class="question">Trips and revenue for every pickup borough to dropoff borough pair.</p>
+      </header>
+      <ul class="bars" aria-label="Median seconds per variant, shorter is faster">
+        <li class="bar-row bar-baseline" title="sort_merge_join: median 58.51s, runs [53.696, 58.514, 61.522], SortMergeJoin" tabindex="0">
+          <div class="bar-label">
+            <span class="bar-name">sort_merge_join</span>
+            <span class="bar-desc">Sort-merge join: both sides shuffled (AQE and auto-broadcast off)</span>
+          </div>
+          <div class="bar-track"><div class="bar-fill" style="width: 100.0%"></div></div>
+          <div class="bar-value"><span>58.51s</span>
+            <span class="bar-change">baseline</span></div>
+        </li>
+        <li class="bar-row bar-variant" title="broadcast_hint: median 9.06s, runs [9.059, 8.883, 9.148], BroadcastHashJoin" tabindex="0">
+          <div class="bar-label">
+            <span class="bar-name">broadcast_hint</span>
+            <span class="bar-desc">broadcast() hint on the zone lookup (AQE and auto-broadcast still off)</span>
+          </div>
+          <div class="bar-track"><div class="bar-fill" style="width: 15.5%"></div></div>
+          <div class="bar-value"><span>9.06s</span>
+            <span class="bar-change">6.5x faster</span></div>
+        </li>
+        <li class="bar-row bar-best" title="spark_defaults: median 8.12s, runs [8.233, 7.973, 8.119], BroadcastHashJoin" tabindex="0">
+          <div class="bar-label">
+            <span class="bar-name">spark_defaults</span>
+            <span class="bar-desc">No hint, Spark 4 defaults: the planner broadcasts the lookup by itself</span>
+          </div>
+          <div class="bar-track"><div class="bar-fill" style="width: 13.9%"></div></div>
+          <div class="bar-value"><span>8.12s</span>
+            <span class="bar-change">7.2x faster</span></div>
+        </li>
+      </ul>
+      <details class="metrics">
+        <summary>Stage metrics</summary>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Variant</th><th>Join</th><th>Rows scanned</th><th>Shuffle written</th>
+              <th>Tasks</th><th>Worst task skew</th><th>Same answer</th></tr></thead>
+            <tbody><tr><td>sort_merge_join</td><td>SortMergeJoin</td><td>75,742,756</td><td>1.4 GB</td><td>622</td><td>77.5x</td><td>yes</td></tr><tr><td>broadcast_hint</td><td>BroadcastHashJoin</td><td>75,742,756</td><td>120.3 KB</td><td>222</td><td>14.5x</td><td>yes</td></tr><tr><td>spark_defaults</td><td>BroadcastHashJoin</td><td>75,742,756</td><td>120.3 KB</td><td>23</td><td>1.0x</td><td>yes</td></tr></tbody>
+          </table>
+        </div>
+      </details>
+    </section>
+    <section class="card scenario" id="skewed_join">
+      <header class="scenario-head">
+        <h2>Skewed join: busy zones</h2>
+        <p class="question">Per pickup zone, trips charged more than 3x the zone&#x27;s typical fare.</p>
+      </header>
+      <ul class="bars" aria-label="Median seconds per variant, shorter is faster">
+        <li class="bar-row bar-baseline" title="shuffle_join: median 23.58s, runs [23.837, 23.577, 21.244], SortMergeJoin" tabindex="0">
+          <div class="bar-label">
+            <span class="bar-name">shuffle_join</span>
+            <span class="bar-desc">Plain shuffle join on a skewed key (AQE off, broadcast off)</span>
+          </div>
+          <div class="bar-track"><div class="bar-fill" style="width: 51.2%"></div></div>
+          <div class="bar-value"><span>23.58s</span>
+            <span class="bar-change">baseline</span></div>
+        </li>
+        <li class="bar-row bar-variant" title="salted_join: median 46.04s, runs [46.036, 45.724, 57.711], SortMergeJoin" tabindex="0">
+          <div class="bar-label">
+            <span class="bar-name">salted_join</span>
+            <span class="bar-desc">Key salted into 16 buckets (AQE off, broadcast off)</span>
+          </div>
+          <div class="bar-track"><div class="bar-fill" style="width: 100.0%"></div></div>
+          <div class="bar-value"><span>46.04s</span>
+            <span class="bar-change">2.0x slower</span></div>
+        </li>
+        <li class="bar-row bar-variant" title="aqe_skew_join: median 27.44s, runs [29.076, 25.998, 27.442], SortMergeJoin" tabindex="0">
+          <div class="bar-label">
+            <span class="bar-name">aqe_skew_join</span>
+            <span class="bar-desc">AQE skew-join splitting, no code change (broadcast off)</span>
+          </div>
+          <div class="bar-track"><div class="bar-fill" style="width: 59.6%"></div></div>
+          <div class="bar-value"><span>27.44s</span>
+            <span class="bar-change">1.2x slower</span></div>
+        </li>
+      </ul>
+      <details class="metrics">
+        <summary>Stage metrics</summary>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Variant</th><th>Join</th><th>Rows scanned</th><th>Shuffle written</th>
+              <th>Tasks</th><th>Worst task skew</th><th>Same answer</th></tr></thead>
+            <tbody><tr><td>shuffle_join</td><td>SortMergeJoin</td><td>75,742,753</td><td>731.7 MB</td><td>222</td><td>260.7x</td><td>yes</td></tr><tr><td>salted_join</td><td>SortMergeJoin</td><td>75,744,610</td><td>853.9 MB</td><td>429</td><td>10.6x</td><td>yes</td></tr><tr><td>aqe_skew_join</td><td>SortMergeJoin</td><td>75,742,753</td><td>731.7 MB</td><td>38</td><td>1.6x</td><td>yes</td></tr></tbody>
+          </table>
+        </div>
+      </details>
+    </section>
+    <section class="card scenario" id="dominant_key_skew">
+      <header class="scenario-head">
+        <h2>Skewed join: one dominant key</h2>
+        <p class="question">Trips, revenue and average tip per payment method.</p>
+      </header>
+      <ul class="bars" aria-label="Median seconds per variant, shorter is faster">
+        <li class="bar-row bar-baseline" title="shuffle_join: median 52.31s, runs [52.314, 68.202, 41.356], SortMergeJoin" tabindex="0">
+          <div class="bar-label">
+            <span class="bar-name">shuffle_join</span>
+            <span class="bar-desc">Plain shuffle join: about 78% of rows share one key (AQE off, broadcast off)</span>
+          </div>
+          <div class="bar-track"><div class="bar-fill" style="width: 100.0%"></div></div>
+          <div class="bar-value"><span>52.31s</span>
+            <span class="bar-change">baseline</span></div>
+        </li>
+        <li class="bar-row bar-variant" title="salted_join: median 37.53s, runs [39.184, 37.533, 34.296], SortMergeJoin" tabindex="0">
+          <div class="bar-label">
+            <span class="bar-name">salted_join</span>
+            <span class="bar-desc">Key salted into 16 buckets (AQE off, broadcast off)</span>
+          </div>
+          <div class="bar-track"><div class="bar-fill" style="width: 71.7%"></div></div>
+          <div class="bar-value"><span>37.53s</span>
+            <span class="bar-change">1.4x faster</span></div>
+        </li>
+        <li class="bar-row bar-variant" title="aqe_skew_join: median 18.89s, runs [21.198, 18.889, 17.954], SortMergeJoin" tabindex="0">
+          <div class="bar-label">
+            <span class="bar-name">aqe_skew_join</span>
+            <span class="bar-desc">AQE skew-join splitting, no code change (broadcast off)</span>
+          </div>
+          <div class="bar-track"><div class="bar-fill" style="width: 36.1%"></div></div>
+          <div class="bar-value"><span>18.89s</span>
+            <span class="bar-change">2.8x faster</span></div>
+        </li>
+        <li class="bar-row bar-best" title="broadcast_hint: median 4.75s, runs [4.615, 6.847, 4.747], BroadcastHashJoin" tabindex="0">
+          <div class="bar-label">
+            <span class="bar-name">broadcast_hint</span>
+            <span class="bar-desc">broadcast() the 7-row lookup: no shuffle of trips at all (AQE off)</span>
+          </div>
+          <div class="bar-track"><div class="bar-fill" style="width: 9.1%"></div></div>
+          <div class="bar-value"><span>4.75s</span>
+            <span class="bar-change">11.0x faster</span></div>
+        </li>
+      </ul>
+      <details class="metrics">
+        <summary>Stage metrics</summary>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Variant</th><th>Join</th><th>Rows scanned</th><th>Shuffle written</th>
+              <th>Tasks</th><th>Worst task skew</th><th>Same answer</th></tr></thead>
+            <tbody><tr><td>shuffle_join</td><td>SortMergeJoin</td><td>75,742,490</td><td>610.3 MB</td><td>428</td><td>3142.5x</td><td>yes</td></tr><tr><td>salted_join</td><td>SortMergeJoin</td><td>75,742,618</td><td>621.4 MB</td><td>484</td><td>512.1x</td><td>yes</td></tr><tr><td>aqe_skew_join</td><td>SortMergeJoin (skew split)</td><td>75,742,490</td><td>610.3 MB</td><td>45</td><td>1.2x</td><td>yes</td></tr><tr><td>broadcast_hint</td><td>BroadcastHashJoin</td><td>75,742,490</td><td>9.1 KB</td><td>228</td><td>21.0x</td><td>yes</td></tr></tbody>
+          </table>
+        </div>
+      </details>
+    </section>
+    <section class="card scenario" id="partition_pruning">
+      <header class="scenario-head">
+        <h2>Partitioning and pruning</h2>
+        <p class="question">Daily trips, revenue and tip rate for a single month.</p>
+      </header>
+      <ul class="bars" aria-label="Median seconds per variant, shorter is faster">
+        <li class="bar-row bar-baseline" title="flat_layout: median 0.70s, runs [0.951, 0.696, 0.675], no join" tabindex="0">
+          <div class="bar-label">
+            <span class="bar-name">flat_layout</span>
+            <span class="bar-desc">Flat Parquet: every file is opened, row groups filtered by min/max stats</span>
+          </div>
+          <div class="bar-track"><div class="bar-fill" style="width: 87.4%"></div></div>
+          <div class="bar-value"><span>0.70s</span>
+            <span class="bar-change">baseline</span></div>
+        </li>
+        <li class="bar-row bar-variant" title="month_partitions: median 0.80s, runs [0.876, 0.771, 0.796], no join" tabindex="0">
+          <div class="bar-label">
+            <span class="bar-name">month_partitions</span>
+            <span class="bar-desc">Partitioned by pickup_year/pickup_month: other months are never read</span>
+          </div>
+          <div class="bar-track"><div class="bar-fill" style="width: 100.0%"></div></div>
+          <div class="bar-value"><span>0.80s</span>
+            <span class="bar-change">1.1x slower</span></div>
+        </li>
+      </ul>
+      <details class="metrics">
+        <summary>Stage metrics</summary>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Variant</th><th>Join</th><th>Rows scanned</th><th>Shuffle written</th>
+              <th>Tasks</th><th>Worst task skew</th><th>Same answer</th></tr></thead>
+            <tbody><tr><td>flat_layout</td><td>none</td><td>3,276,702</td><td>7.4 KB</td><td>23</td><td>1.0x</td><td>yes</td></tr><tr><td>month_partitions</td><td>none</td><td>3,256,669</td><td>4.9 KB</td><td>12</td><td>1.0x</td><td>yes</td></tr></tbody>
+          </table>
+        </div>
+      </details>
+    </section>
+    <section class="card scenario" id="aqe_coalesce">
+      <header class="scenario-head">
+        <h2>Shuffle partitions and AQE coalescing</h2>
+        <p class="question">The three busiest hours of the week for every pickup zone.</p>
+      </header>
+      <ul class="bars" aria-label="Median seconds per variant, shorter is faster">
+        <li class="bar-row bar-baseline" title="default_200_partitions: median 13.46s, runs [14.191, 13.46, 13.42], no join" tabindex="0">
+          <div class="bar-label">
+            <span class="bar-name">default_200_partitions</span>
+            <span class="bar-desc">200 shuffle partitions, most of them nearly empty (AQE off)</span>
+          </div>
+          <div class="bar-track"><div class="bar-fill" style="width: 100.0%"></div></div>
+          <div class="bar-value"><span>13.46s</span>
+            <span class="bar-change">baseline</span></div>
+        </li>
+        <li class="bar-row bar-best" title="hand_tuned_partitions: median 6.04s, runs [6.044, 6.176, 5.084], no join" tabindex="0">
+          <div class="bar-label">
+            <span class="bar-name">hand_tuned_partitions</span>
+            <span class="bar-desc">shuffle.partitions set by hand to 16 (AQE off)</span>
+          </div>
+          <div class="bar-track"><div class="bar-fill" style="width: 44.9%"></div></div>
+          <div class="bar-value"><span>6.04s</span>
+            <span class="bar-change">2.2x faster</span></div>
+        </li>
+        <li class="bar-row bar-variant" title="aqe_coalesce: median 6.12s, runs [6.119, 6.105, 6.626], no join" tabindex="0">
+          <div class="bar-label">
+            <span class="bar-name">aqe_coalesce</span>
+            <span class="bar-desc">AQE on: starts at 200 and merges small partitions after each shuffle</span>
+          </div>
+          <div class="bar-track"><div class="bar-fill" style="width: 45.5%"></div></div>
+          <div class="bar-value"><span>6.12s</span>
+            <span class="bar-change">2.2x faster</span></div>
+        </li>
+      </ul>
+      <details class="metrics">
+        <summary>Stage metrics</summary>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Variant</th><th>Join</th><th>Rows scanned</th><th>Shuffle written</th>
+              <th>Tasks</th><th>Worst task skew</th><th>Same answer</th></tr></thead>
+            <tbody><tr><td>default_200_partitions</td><td>none</td><td>75,742,490</td><td>8.8 MB</td><td>420</td><td>3.3x</td><td>yes</td></tr><tr><td>hand_tuned_partitions</td><td>none</td><td>75,742,490</td><td>6.0 MB</td><td>52</td><td>1.3x</td><td>yes</td></tr><tr><td>aqe_coalesce</td><td>none</td><td>75,742,490</td><td>7.3 MB</td><td>28</td><td>1.0x</td><td>yes</td></tr></tbody>
+          </table>
+        </div>
+      </details>
+    </section>
+  </main>
+  <footer class="footer">
+    <p>Every variant of a scenario returns the same rows; the "Same answer" column checks it.
+      Built with PySpark in local mode by Ziyanda Hadebe.</p>
+  </footer>
+</body>
+</html>

@@ -83,10 +83,10 @@ def summary_table(report: BenchmarkReport) -> str:
     ]
     for s in group_by_scenario(report):
         best = s.fastest
+        change = "baseline was fastest" if best.is_baseline else format_speedup(s.speedup_of(best))
         lines.append(
             f"| {s.title} | {s.baseline.variant} | {best.variant} | "
-            f"{s.baseline.median_seconds:.2f} | {best.median_seconds:.2f} | "
-            f"{format_speedup(s.speedup_of(best))} |"
+            f"{s.baseline.median_seconds:.2f} | {best.median_seconds:.2f} | {change} |"
         )
     return "\n".join(lines)
 
@@ -223,16 +223,25 @@ def _scenario_card(s: ScenarioResults) -> str:
     </section>"""
 
 
+def _kpi_note(s: ScenarioResults) -> str:
+    best = s.fastest
+    if best.is_baseline:
+        return f"No variant beat the {s.baseline.median_seconds:.1f}s baseline"
+    return (
+        f"{s.baseline.median_seconds:.1f}s to {best.median_seconds:.1f}s "
+        f"with {html.escape(best.variant)}"
+    )
+
+
 def _kpi(s: ScenarioResults) -> str:
     best = s.fastest
     factor = s.speedup_of(best)
-    headline = "no change" if best.is_baseline else f"{factor:.1f}x"
+    headline = "1.0x" if best.is_baseline else f"{factor:.1f}x"
     return f"""
-      <a class="kpi" href="#{html.escape(s.key)}">
+      <a class="kpi{" kpi-flat" if best.is_baseline else ""}" href="#{html.escape(s.key)}">
         <span class="kpi-title">{html.escape(s.title)}</span>
         <span class="kpi-value">{headline}</span>
-        <span class="kpi-note">{s.baseline.median_seconds:.1f}s to {best.median_seconds:.1f}s
-          with {html.escape(best.variant)}</span>
+        <span class="kpi-note">{_kpi_note(s)}</span>
       </a>"""
 
 
