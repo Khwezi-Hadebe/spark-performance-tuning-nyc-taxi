@@ -83,6 +83,11 @@ class Settings:
         return self.data_dir / "trips_by_month"
 
     @property
+    def zone_baselines_path(self) -> Path:
+        """Per-zone fare baselines derived from the trips (a small feature table)."""
+        return self.data_dir / "zone_fare_baselines"
+
+    @property
     def spark_tmp_dir(self) -> Path:
         return self.data_dir / "spark-tmp"
 

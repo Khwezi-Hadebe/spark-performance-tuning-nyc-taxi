@@ -31,6 +31,8 @@ target-version = "py312"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "SIM", "N", "RUF"]
+# `functions as F` is the standard PySpark idiom.
+ignore = ["N812"]
 
 [tool.mypy]
 python_version = "3.12"

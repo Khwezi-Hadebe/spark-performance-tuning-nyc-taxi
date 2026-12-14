@@ -7,7 +7,7 @@ export
 PY_SRC := src tests
 TAXI_DATA_DIR ?= data
 
-.PHONY: help setup check test lint format clean
+.PHONY: help setup check download ingest data test lint format clean
 
 help:  ## Show this help
 	@grep -E '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  %-12s %s\n", $$1, $$2}'
@@ -18,6 +18,14 @@ setup:  ## Install Python 3.12 dependencies (PySpark included) and create .env
 
 check:  ## Start Spark once to confirm Java and PySpark work
 	uv run taxi-tuning check
+
+download:  ## Download the TLC trip files for TAXI_MONTHS and the zone lookup into data/raw
+	uv run taxi-tuning download
+
+ingest:  ## Clean the raw files into the flat and month-partitioned layouts
+	uv run taxi-tuning ingest
+
+data: download ingest  ## Download and ingest in one step
 
 test:  ## Run the tests (starts a small local Spark session)
 	uv run pytest
