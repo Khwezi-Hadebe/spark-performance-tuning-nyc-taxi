@@ -7,7 +7,7 @@ export
 PY_SRC := src tests
 TAXI_DATA_DIR ?= data
 
-.PHONY: help setup check download ingest data test lint format clean
+.PHONY: help setup check download ingest data bench report test lint format clean
 
 help:  ## Show this help
 	@grep -E '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  %-12s %s\n", $$1, $$2}'
@@ -26,6 +26,12 @@ ingest:  ## Clean the raw files into the flat and month-partitioned layouts
 	uv run taxi-tuning ingest
 
 data: download ingest  ## Download and ingest in one step
+
+bench:  ## Run every benchmark scenario and write results/ (takes a while on full data)
+	uv run taxi-tuning bench
+
+report:  ## Rebuild results/benchmark.md and results/report.html from the saved JSON
+	uv run taxi-tuning report
 
 test:  ## Run the tests (starts a small local Spark session)
 	uv run pytest

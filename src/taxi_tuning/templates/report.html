@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Spark tuning benchmark: NYC taxi trips</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap">
+  <style>
+$styles
+  </style>
+</head>
+<body>
+  <header class="hero">
+    <div class="hero-inner">
+      <p class="eyebrow">Spark performance tuning case study</p>
+      <h1>NYC taxi trips, before and after</h1>
+      <p class="lede">Four slow queries, each fixed with one technique: broadcast joins,
+        skew handling, partition pruning and Adaptive Query Execution. Bars show the
+        median wall-clock time of each variant. Shorter is faster.</p>
+      <p class="env">$environment</p>
+    </div>
+  </header>
+  <main class="content">
+$body
+  </main>
+  <footer class="footer">
+    <p>Every variant of a scenario returns the same rows; the "Same answer" column checks it.
+      Built with PySpark in local mode by Ziyanda Hadebe.</p>
+  </footer>
+</body>
+</html>
