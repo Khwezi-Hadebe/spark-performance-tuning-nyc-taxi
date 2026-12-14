@@ -1,0 +1,49 @@
+[project]
+name = "taxi-tuning"
+version = "0.1.0"
+description = "Spark performance tuning case study on NYC TLC taxi trips: skew, partitioning, broadcast joins and AQE, with a before/after benchmark harness."
+authors = [{ name = "Ziyanda Hadebe" }]
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "pyspark==4.3.0",
+    "requests==2.34.2",
+]
+
+[project.scripts]
+taxi-tuning = "taxi_tuning.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.13.1,<0.14.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "mypy==2.4.1",
+    "pytest==9.2.0",
+    "ruff==0.17.7",
+    "types-requests==2.33.0.20261030",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM", "N", "RUF"]
+
+[tool.mypy]
+python_version = "3.12"
+files = ["src", "tests"]
+strict = true
+# PySpark ships partial type hints; py4j has none.
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = "tests.*"
+disallow_untyped_decorators = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+filterwarnings = ["ignore::DeprecationWarning"]

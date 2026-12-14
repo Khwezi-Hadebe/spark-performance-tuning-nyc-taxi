@@ -1,0 +1,24 @@
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Local settings (copy from .env.example)
+.env
+
+# Data: downloaded TLC files and every derived dataset. Never commit these.
+data/
+spark-warehouse/
+metastore_db/
+derby.log
+
+# Raw benchmark runs (the summarised results in results/ are committed)
+results/runs/
+
+# OS / editors
+.DS_Store
+.idea/
+.vscode/
